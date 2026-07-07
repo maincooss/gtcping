@@ -1,0 +1,96 @@
+.PHONY: all clean debug release help install test check-deps
+
+# 跨平台编译规则
+
+# 检测操作系统
+ifeq ($(OS),Windows_NT)
+    DETECTED_OS := Windows
+    EXE := gtcping.exe
+else
+    UNAME_S := $(shell uname -s)
+    ifeq ($(UNAME_S),Linux)
+        DETECTED_OS := Linux
+        EXE := gtcping
+    endif
+    ifeq ($(UNAME_S),Darwin)
+        DETECTED_OS := macOS
+        EXE := gtcping
+    endif
+endif
+
+CC ?= gcc
+CFLAGS ?= -Wall -Wextra -O2 -std=c11 -D_DEFAULT_SOURCE
+LDFLAGS ?= -lm
+
+# 平台特定标志
+ifeq ($(DETECTED_OS),Linux)
+    CFLAGS += -DPLATFORM_LINUX
+endif
+
+ifeq ($(DETECTED_OS),macOS)
+    CFLAGS += -DPLATFORM_MACOS
+endif
+
+ifeq ($(DETECTED_OS),Windows)
+    CFLAGS += -DPLATFORM_WINDOWS
+    LDFLAGS += -lws2_32 -lkernel32
+    EXE := gtcping.exe
+endif
+
+# 源文件
+SRCS := $(shell find src -name '*.c')
+OBJS := $(SRCS:.c=.o)
+DEPS := $(SRCS:.c=.d)
+
+TARGET := $(EXE)
+
+all: $(TARGET)
+
+release: CFLAGS := -Wall -Wextra -O3 -march=native -std=c11 -D_DEFAULT_SOURCE -DNDEBUG
+release: $(TARGET)
+
+debug: CFLAGS := -Wall -Wextra -g -O0 -std=c11 -D_DEFAULT_SOURCE -DDEBUG
+debug: $(TARGET)
+
+$(TARGET): $(OBJS)
+	@echo "[LINK] Linking $(TARGET)..."
+	@$(CC) $(OBJS) -o $@ $(LDFLAGS)
+	@echo "[DONE] Build complete: $@"
+
+%.o: %.c
+	@echo "[CC] Compiling $<..."
+	@$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+-include $(DEPS)
+
+clean:
+	@echo "[CLEAN] Removing build artifacts..."
+	@find . -name '*.o' -delete
+	@find . -name '*.d' -delete
+	@rm -f $(TARGET)
+	@echo "[DONE] Clean complete"
+
+help:
+	@echo "gtcping - High-performance TCP connection latency monitor"
+	@echo ""
+	@echo "Available targets:"
+	@echo "  all         - Build default version (default)"
+	@echo "  debug       - Build with debug symbols and no optimization"
+	@echo "  release     - Build optimized release version"
+	@echo "  clean       - Remove all build artifacts"
+	@echo "  help        - Show this message"
+	@echo "  install     - Install to system (requires sudo)"
+	@echo ""
+	@echo "Usage:"
+	@echo "  make              # Build default version"
+	@echo "  make debug        # Build debug version"
+	@echo "  make -j4          # Use 4 CPU cores for parallel build"
+	@echo ""
+	@echo "Detected OS: $(DETECTED_OS)"
+
+install: $(TARGET)
+	@echo "[INSTALL] Installing $(TARGET) to /usr/local/bin..."
+	@install -m 755 $(TARGET) /usr/local/bin/$(TARGET)
+	@echo "[DONE] Installation complete"
+
+.SILENT: help
