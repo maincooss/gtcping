@@ -1,0 +1,28 @@
+# Windows x86_64 MSVC 构建配置
+CC := cl
+CFLAGS := /W4 /O2 /std:c11 /D_CRT_SECURE_NO_WARNINGS /DPLATFORM_WINDOWS
+LINKFLAGS := ws2_32.lib kernel32.lib user32.lib
+
+SRCS := $(wildcard ../src/**/*.c) $(wildcard ../src/*.c)
+OBJS := $(SRCS:.c=.obj)
+
+TARGET := gtcping-windows-x86-msvc.exe
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	@echo Linking $@...
+	@link $(OBJS) $(LINKFLAGS) /OUT:$@
+	@echo Build complete: $@
+
+%.obj: %.c
+	@echo Compiling $<...
+	@$(CC) $(CFLAGS) /c $< /Fo$@
+
+clean:
+	@echo Cleaning up...
+	@for %f in ($(OBJS)) do @if exist "%f" del "%f"
+	@if exist $(TARGET) del $(TARGET)
+	@echo Clean complete
